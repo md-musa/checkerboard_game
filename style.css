@@ -8,6 +8,9 @@ body {
   background-color: #f4f4f4;
   margin: 0;
   padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
 }
 h1 {
   margin: 8px 0 12px;
@@ -118,4 +121,58 @@ button:hover {
 
 #status {
   min-width: 200px;
+}
+
+/* Game Layout */
+#gameArea {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+#rules {
+  width: 25%;
+  text-align: left;
+  background: #fff;
+  border: 2px solid #333;
+  padding: 10px;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+#rules h2 {
+  font-size: 18px;
+  margin-bottom: 10px;
+}
+
+#rules ul {
+  list-style: disc inside;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Difficulty Buttons */
+#difficulty {
+  width: 100%;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#difficulty button {
+  padding: 5px 12px;
+  margin: 0 5px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+  background: #ddd;
+}
+
+#difficulty button.active {
+  background: #333;
+  color: #fff;
 }

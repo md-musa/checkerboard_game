@@ -1,21 +1,18 @@
-// --- Game State ---
+//======== Game State ===========
 const SIZE = 8;
 let board = []; // 8x8 cells: { piece: { owner: 'player'|'ai', king: boolean } | null }
 let currentPlayer = "player";
-let selected = null; // {r,c}
-let legalMovesForSelected = []; // array of moves for UX highlighting
-let playerScore = 0,
-  aiScore = 0;
+let selected = null; // {row, col}
+let legalMovesForSelected = []; // Array of moves
+let playerScore = 0;
+let aiScore = 0;
+let aiDepth = 1;
 
 const boardEl = document.getElementById("board");
 const pScoreEl = document.getElementById("pScore");
 const aScoreEl = document.getElementById("aScore");
 const turnLabelEl = document.getElementById("turnLabel");
 const resetBtn = document.getElementById("resetBtn");
-
-resetBtn.addEventListener("click", () => {
-  newGame();
-});
 
 function newGame() {
   playerScore = 0;
@@ -26,8 +23,15 @@ function newGame() {
   updateHUD();
 }
 
+// ==== Initiate the board with pieces =======
 function initBoard() {
-  board = Array(SIZE).fill().map(() =>Array(SIZE).fill().map(() => ({ piece: null })) );
+  board = Array(SIZE)
+    .fill()
+    .map(() =>
+      Array(SIZE)
+        .fill()
+        .map(() => ({ piece: null }))
+    );
 
   // AI pieces (black) rows 0..2 on dark squares
   for (let r = 0; r < 3; r++) {
@@ -49,6 +53,7 @@ function initBoard() {
   legalMovesForSelected = [];
 }
 
+// == Updates scores and turn on the UI
 function updateHUD() {
   pScoreEl.textContent = String(playerScore);
   aScoreEl.textContent = String(aiScore);
@@ -59,7 +64,7 @@ function isInside(r, c) {
   return r >= 0 && r < SIZE && c >= 0 && c < SIZE;
 }
 
-// Directions: for men, player moves up (-1), ai moves down (+1); kings move both.
+// ==== Directions of moves =====
 function getDirs(piece) {
   if (piece.king)
     return [
@@ -351,7 +356,7 @@ function aiTurn() {
   }
 
   // Depth can be tuned; 5 is stronger but slower.
-  const { move } = minimaxAB(board, 4, -Infinity, Infinity, true);
+  const { move } = minimaxAB(board, aiDepth, -Infinity, Infinity, true);
   if (move) {
     board = applyMove(board, move);
     // If AI captured, try to continue multi-captures automatically for that same piece
@@ -408,3 +413,21 @@ function countPieces(b, owner) {
 
 // Boot
 newGame();
+
+
+// ==========   UI Updates =============
+resetBtn.addEventListener("click", () => {
+  newGame();
+});
+
+document.getElementById("easyBtn").addEventListener("click", () => {
+  aiDepth = 1;
+  document.getElementById("easyBtn").classList.add("active");
+  document.getElementById("hardBtn").classList.remove("active");
+});
+
+document.getElementById("hardBtn").addEventListener("click", () => {
+  aiDepth = 5;
+  document.getElementById("hardBtn").classList.add("active");
+  document.getElementById("easyBtn").classList.remove("active");
+});

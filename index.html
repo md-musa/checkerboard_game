@@ -4,17 +4,39 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Checkers: Human vs AI</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <h1>Checkers: Human vs AI</h1>
-    <div id="hud">
-      <div id="status">Turn: <span id="turnLabel">Player</span></div>
-      <div id="score">Score — Player: <span id="pScore">0</span> | AI: <span id="aScore">0</span></div>
-      <button id="resetBtn" type="button">Reset</button>
+    <div id="rules">
+      <h2>Game Rules</h2>
+      <ul>
+        <li>Pieces move diagonally on dark squares.</li>
+        <li>Regular pieces move forward only.</li>
+        <li>Kings move both forward and backward.</li>
+        <li>Captures are mandatory (jumps must be taken).</li>
+        <li>A piece becomes a King when it reaches the opponent’s back row.</li>
+        <li>The game ends when one player has no pieces left or no moves available.</li>
+      </ul>
     </div>
-    <div id="board"></div>
+    <div>
+      <h1>Checkers: Human vs AI</h1>
 
-  <script src="./script.js"></script>
+      <div id="hud">
+        <div id="status">Turn: <span id="turnLabel">Player</span></div>
+        <div id="score">Score — Player: <span id="pScore">0</span> | AI: <span id="aScore">0</span></div>
+        <button id="resetBtn" type="button">Reset</button>
+      </div>
+
+      <!-- Difficulty Buttons -->
+      <div id="difficulty">
+        <button id="easyBtn" class="active">Easy AI</button>
+        <button id="hardBtn">Hard AI</button>
+      </div>
+      <div id="gameArea">
+        <div id="board"></div>
+      </div>
+    </div>
+
+    <script src="./script.js"></script>
   </body>
 </html>
