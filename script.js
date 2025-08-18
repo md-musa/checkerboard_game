@@ -20,10 +20,10 @@ function newGame() {
   currentPlayer = "player";
   initBoard();
   render();
-  updateHUD();
+  showGameInfo();
 }
 
-// ==== Initiate the board with pieces =======
+// ==== Initiating the board with pieces =======
 function initBoard() {
   board = Array(SIZE)
     .fill()
@@ -33,7 +33,7 @@ function initBoard() {
         .map(() => ({ piece: null }))
     );
 
-  // AI pieces (black) rows 0..2 on dark squares
+  // Puting AI pieces (black) on the top 3 rows, only on dark squares
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < SIZE; c++) {
       if (((r + c) & 1) === 1) {
@@ -41,7 +41,8 @@ function initBoard() {
       }
     }
   }
-  // Player pieces (red) rows 5..7 on dark squares
+
+  // Puting Player pieces (red) on the bottom 3 rows, only on dark squares
   for (let r = 5; r < 8; r++) {
     for (let c = 0; c < SIZE; c++) {
       if (((r + c) & 1) === 1) {
@@ -53,148 +54,7 @@ function initBoard() {
   legalMovesForSelected = [];
 }
 
-// == Updates scores and turn on the UI
-function updateHUD() {
-  pScoreEl.textContent = String(playerScore);
-  aScoreEl.textContent = String(aiScore);
-  turnLabelEl.textContent = currentPlayer === "player" ? "Player" : "AI";
-}
-
-function isInside(r, c) {
-  return r >= 0 && r < SIZE && c >= 0 && c < SIZE;
-}
-
-// ==== Directions of moves =====
-function getDirs(piece) {
-  if (piece.king)
-    return [
-      [-1, -1],
-      [-1, 1],
-      [1, -1],
-      [1, 1],
-    ];
-  return piece.owner === "player"
-    ? [
-        [-1, -1],
-        [-1, 1],
-      ]
-    : [
-        [1, -1],
-        [1, 1],
-      ];
-}
-
-function cloneBoard(b) {
-  return b.map((row) => row.map((cell) => ({ piece: cell.piece ? { ...cell.piece } : null })));
-}
-
-// --- Move Generation ---
-function getAllMoves(b, owner) {
-  // First collect all capture sequences (mandatory capture rule)
-  let captures = [];
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      const pc = b[r][c].piece;
-      if (!pc || pc.owner !== owner) continue;
-      const caps = getCaptureSequencesForPiece(b, r, c);
-      captures.push(...caps);
-    }
-  }
-  if (captures.length > 0) return captures; // mandatory
-
-  // Otherwise normal moves
-  let normals = [];
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      const pc = b[r][c].piece;
-      if (!pc || pc.owner !== owner) continue;
-      const dirs = getDirs(pc);
-      for (const [dr, dc] of dirs) {
-        const nr = r + dr,
-          nc = c + dc;
-        if (isInside(nr, nc) && !b[nr][nc].piece) {
-          normals.push({ from: { r, c }, to: { r: nr, c: nc }, jumped: [] });
-        }
-      }
-    }
-  }
-  return normals;
-}
-
-function getCaptureSequencesForPiece(b, r, c) {
-  const startPiece = b[r][c].piece;
-  if (!startPiece) return [];
-  const results = [];
-  // DFS to build multi-jump sequences
-  function dfs(boardState, cr, cc, accJumped) {
-    const piece = boardState[cr][cc].piece;
-    if (!piece) return;
-    const dirs = getDirs(piece);
-    let extended = false;
-    for (const [dr, dc] of dirs) {
-      const mr = cr + dr,
-        mc = cc + dc; // mid (opponent)
-      const lr = cr + 2 * dr,
-        lc = cc + 2 * dc; // landing
-      if (!isInside(mr, mc) || !isInside(lr, lc)) continue;
-      const midPiece = boardState[mr][mc].piece;
-      if (midPiece && midPiece.owner !== piece.owner && !boardState[lr][lc].piece) {
-        // simulate this capture
-        const next = cloneBoard(boardState);
-        // move piece
-        next[lr][lc].piece = { ...piece };
-        next[cr][cc].piece = null;
-        // remove captured
-        next[mr][mc].piece = null;
-        // crown if reaches back rank
-        maybeCrown(next, lr, lc);
-
-        dfs(next, lr, lc, [...accJumped, { r: mr, c: mc }]);
-        extended = true;
-      }
-    }
-    if (!extended) {
-      if (accJumped.length > 0) {
-        results.push({ from: { r, c }, to: { r: cr, c: cc }, jumped: accJumped.slice() });
-      }
-    }
-  }
-  dfs(b, r, c, []);
-  return results;
-}
-
-// --- Apply move, with scoring & crowning ---
-function maybeCrown(b, r, c) {
-  const p = b[r][c].piece;
-  if (!p || p.king) return;
-  if (p.owner === "player" && r === 0) {
-    p.king = true;
-  }
-  if (p.owner === "ai" && r === SIZE - 1) {
-    p.king = true;
-  }
-}
-
-function applyMove(b, move) {
-  const nb = cloneBoard(b);
-  const { from, to, jumped } = move;
-  const piece = nb[from.r][from.c].piece;
-  nb[from.r][from.c].piece = null;
-  nb[to.r][to.c].piece = piece;
-  // remove captured pieces
-  for (const j of jumped) {
-    if (nb[j.r][j.c].piece) {
-      if (piece.owner === "player") playerScore++;
-      else aiScore++;
-    }
-    nb[j.r][j.c].piece = null;
-  }
-  // crown if hits back rank
-  maybeCrown(nb, to.r, to.c);
-  return nb;
-}
-
-// --- Rendering & Interaction ---
+// ==== Drawing the game board and pieces every time the game state changes =====
 function render() {
   boardEl.innerHTML = "";
   const playerHasCapture = getAllMoves(board, "player").some((m) => m.jumped.length > 0);
@@ -202,7 +62,7 @@ function render() {
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
       const cellEl = document.createElement("div");
-      cellEl.className = "cell " + (((r + c) & 1) === 1 ? "dark" : "light");
+      cellEl.className = "cell " + ((r + c) % 2 === 1 ? "dark" : "light");
       cellEl.dataset.r = r;
       cellEl.dataset.c = c;
 
@@ -236,18 +96,124 @@ function render() {
       boardEl.appendChild(cellEl);
     }
   }
-  updateHUD();
+  showGameInfo();
+}
+
+// ===== Move Generation ==========
+function getAllMoves(b, owner) {
+  // Check if there are any capture moves (capturing is a must)
+  let captures = [];
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const pc = b[r][c].piece;
+      if (!pc || pc.owner !== owner) continue;
+      const caps = getCaptureSequencesForPiece(b, r, c);
+      captures.push(...caps);
+    }
+  }
+  if (captures.length > 0) return captures;
+
+  // If no captures are found, then look for normal moves
+  let normals = [];
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const pc = b[r][c].piece;
+      if (!pc || pc.owner !== owner) continue;
+      const dirs = getDirs(pc);
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr,
+          nc = c + dc;
+        if (isInside(nr, nc) && !b[nr][nc].piece) {
+          normals.push({ from: { r, c }, to: { r: nr, c: nc }, jumped: [] });
+        }
+      }
+    }
+  }
+  return normals;
+}
+
+function getCaptureSequencesForPiece(b, r, c) {
+  const startPiece = b[r][c].piece;
+  if (!startPiece) return [];
+  const results = [];
+  // DFS to build multi-jump sequences
+  function dfs(boardState, cr, cc, accJumped) {
+    const piece = boardState[cr][cc].piece;
+    if (!piece) return;
+    const dirs = getDirs(piece);
+    let extended = false;
+    for (const [dr, dc] of dirs) {
+      const mr = cr + dr,
+        mc = cc + dc;
+      const lr = cr + 2 * dr,
+        lc = cc + 2 * dc;
+      if (!isInside(mr, mc) || !isInside(lr, lc)) continue;
+      const midPiece = boardState[mr][mc].piece;
+      if (midPiece && midPiece.owner !== piece.owner && !boardState[lr][lc].piece) {
+        // simulate this capture
+        const next = cloneBoard(boardState);
+        // move piece
+        next[lr][lc].piece = { ...piece };
+        next[cr][cc].piece = null;
+        // remove captured
+        next[mr][mc].piece = null;
+        // crown if reaches back rank
+        maybeCrown(next, lr, lc);
+
+        dfs(next, lr, lc, [...accJumped, { r: mr, c: mc }]);
+        extended = true;
+      }
+    }
+    if (!extended) {
+      if (accJumped.length > 0) {
+        results.push({ from: { r, c }, to: { r: cr, c: cc }, jumped: accJumped.slice() });
+      }
+    }
+  }
+  dfs(b, r, c, []);
+  return results;
+}
+
+// ==== Apply move with scoring & crowning ====
+function maybeCrown(b, r, c) {
+  const p = b[r][c].piece;
+  if (!p || p.king) return;
+  if (p.owner === "player" && r === 0) {
+    p.king = true;
+  }
+  if (p.owner === "ai" && r === SIZE - 1) {
+    p.king = true;
+  }
+}
+
+function applyMove(b, move) {
+  const nb = cloneBoard(b);
+  const { from, to, jumped } = move;
+  const piece = nb[from.r][from.c].piece;
+  nb[from.r][from.c].piece = null;
+  nb[to.r][to.c].piece = piece;
+  // remove captured pieces
+  for (const j of jumped) {
+    if (nb[j.r][j.c].piece) {
+      console.log("")
+      if (piece.owner === "player") playerScore++;
+      else aiScore++;
+    }
+    nb[j.r][j.c].piece = null;
+  }
+  // crown if hits back rank
+  maybeCrown(nb, to.r, to.c);
+  return nb;
 }
 
 function onCellClick(r, c, playerHasCapture) {
-  if (currentPlayer !== "player") return; // ignore when AI's turn
+  if (currentPlayer !== "player") return;
   const here = board[r][c];
   const piece = here.piece;
 
   // Selecting your own piece
   if (piece && piece.owner === "player") {
     selected = { r, c };
-    // compute legal moves for this piece only (respecting mandatory capture)
     const allMoves = getAllMoves(board, "player");
     const forThis = allMoves.filter((m) => m.from.r === r && m.from.c === c);
     legalMovesForSelected = forThis;
@@ -258,7 +224,7 @@ function onCellClick(r, c, playerHasCapture) {
   // Attempt to move to empty square if a piece is selected
   if (selected && !piece) {
     const mv = legalMovesForSelected.find((m) => m.to.r === r && m.to.c === c);
-    if (!mv) return; // illegal target
+    if (!mv) return;
 
     // Apply move
     board = applyMove(board, mv);
@@ -284,9 +250,9 @@ function onCellClick(r, c, playerHasCapture) {
   }
 }
 
-// --- AI (Minimax + Alpha-Beta) ---
+// ====== AI (Minimax + Alpha-Beta) ======
 function evaluate(b) {
-  // Simple heuristic: men=100, king=180, + small mobility bonus
+  // Simple men=100, king=180, + small mobility bonus
   let score = 0;
   let aiMoves = getAllMoves(b, "ai").length;
   let plMoves = getAllMoves(b, "player").length;
@@ -346,24 +312,20 @@ function minimaxAB(b, depth, alpha, beta, maximizing) {
 }
 
 function aiTurn() {
-  // Small safety: if game already over or no moves, return control.
   const moves = getAllMoves(board, "ai");
   if (moves.length === 0) {
     endIfGameOver();
     currentPlayer = "player";
-    updateHUD();
+    showGameInfo();
     return;
   }
 
-  // Depth can be tuned; 5 is stronger but slower.
   const { move } = minimaxAB(board, aiDepth, -Infinity, Infinity, true);
   if (move) {
     board = applyMove(board, move);
-    // If AI captured, try to continue multi-captures automatically for that same piece
     if (move.jumped.length > 0) {
       const cont = getCaptureSequencesForPiece(board, move.to.r, move.to.c);
       if (cont.length > 0) {
-        // choose best continuation greedily (optional)
         let best = cont[0];
         let bestScore = -Infinity;
         for (const m of cont) {
@@ -411,9 +373,37 @@ function countPieces(b, owner) {
   return n;
 }
 
-// Boot
-newGame();
+// ======== Utility functions ===========
 
+function showGameInfo() {
+  pScoreEl.textContent = String(playerScore);
+  aScoreEl.textContent = String(aiScore);
+  turnLabelEl.textContent = currentPlayer === "player" ? "Player" : "AI";
+}
+function isInside(r, c) {
+  return r >= 0 && r < SIZE && c >= 0 && c < SIZE;
+}
+function getDirs(piece) {
+  if (piece.king)
+    return [
+      [-1, -1],
+      [-1, 1],
+      [1, -1],
+      [1, 1],
+    ];
+  return piece.owner === "player"
+    ? [
+        [-1, -1],
+        [-1, 1],
+      ]
+    : [
+        [1, -1],
+        [1, 1],
+      ];
+}
+function cloneBoard(b) {
+  return b.map((row) => row.map((cell) => ({ piece: cell.piece ? { ...cell.piece } : null })));
+}
 
 // ==========   UI Updates =============
 resetBtn.addEventListener("click", () => {
@@ -431,3 +421,6 @@ document.getElementById("hardBtn").addEventListener("click", () => {
   document.getElementById("hardBtn").classList.add("active");
   document.getElementById("easyBtn").classList.remove("active");
 });
+
+// Boot
+newGame();
